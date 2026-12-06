@@ -418,4 +418,13 @@ class StorageService:
     def cleanup_expired_temp_files(self) -> dict[str, int]:
         uploads_removed = cleanup_expired_directories(self.settings.uploads_dir, self.settings.temp_ttl_hours)
         jobs_removed = cleanup_expired_directories(self.settings.jobs_dir, self.settings.temp_ttl_hours)
+
+        # Prune upload metadata rows whose files were removed from disk
+        if uploads_removed > 0:
+            with self._connect() as conn:
+                rows = conn.execute("SELECT image_id, file_path FROM uploads").fetchall()
+                stale_ids = [r["image_id"] for r in rows if not Path(r["file_path"]).is_file()]
+                if stale_ids:
+                    conn.executemany("DELETE FROM uploads WHERE image_id = ?", [(i,) for i in stale_ids])
+
         return {"uploads_removed": uploads_removed, "jobs_removed": jobs_removed}

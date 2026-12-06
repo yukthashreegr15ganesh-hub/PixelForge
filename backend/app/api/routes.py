@@ -312,8 +312,8 @@ def download_image(
     return FileResponse(
         path=path,
         media_type=mime_type,
-        filename=filename if not inline else None,
-        headers={"Content-Disposition": f'{disposition}; filename="{filename}"'},
+        filename=filename,
+        content_disposition_type=disposition,
     )
 
 

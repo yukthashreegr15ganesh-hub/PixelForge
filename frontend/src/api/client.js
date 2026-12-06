@@ -1,4 +1,4 @@
-const DEFAULT_BASE = import.meta.env.VITE_API_BASE_URL || '';
+const DEFAULT_BASE = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '');
 
 export function getApiBaseUrl() {
   return DEFAULT_BASE;

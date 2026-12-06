@@ -8,7 +8,7 @@ import BeforeAfterComparison from '../components/BeforeAfterComparison';
 import ResizerPage from '../pages/ResizerPage';
 import CompressorPage from '../pages/CompressorPage';
 import ResultsPage from '../pages/ResultsPage';
-import { api } from '../api/client';
+import { api, resolveApiUrl } from '../api/client';
 
 vi.mock('../api/client', async () => {
   const actual = await vi.importActual('../api/client');
@@ -263,5 +263,12 @@ describe('PixelForge Frontend Suite', () => {
 
     const itemDownloadLink = screen.getByRole('link', { name: /^Download$/i });
     expect(itemDownloadLink).toHaveAttribute('href', expect.stringContaining('/api/v1/images/res-202/download'));
+  });
+
+  it('resolves relative API URLs without duplicate slashes', () => {
+    expect(resolveApiUrl('/api/v1/stats')).toMatch(/\/api\/v1\/stats$/);
+    expect(resolveApiUrl('https://pixelforge-api.onrender.com/health')).toBe(
+      'https://pixelforge-api.onrender.com/health'
+    );
   });
 });

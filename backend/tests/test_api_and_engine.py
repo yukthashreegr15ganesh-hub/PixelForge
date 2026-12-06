@@ -289,3 +289,65 @@ def test_security_filename_and_expired_cleanup(tmp_path):
     removed = cleanup_expired_directories(tmp_path, ttl_hours=24)
     assert removed == 1
     assert not old_dir.exists()
+
+
+def test_production_cors_inline_preview_and_cleanup_endpoint(tmp_path: Path):
+    from fastapi.testclient import TestClient
+    from app.core.config import Settings
+    from app.main import create_app
+    from scripts.generate_samples import generate_all
+
+    s_dir = tmp_path / "samples"
+    generate_all(s_dir)
+
+    prod_settings = Settings(
+        env="production",
+        storage_dir=tmp_path / "prod_storage",
+        cors_origins="https://pixelforge-app.web.app/,https://pixelforge-app.firebaseapp.com",
+    )
+    app = create_app(prod_settings)
+
+    with TestClient(app) as tc:
+        # Preflight CORS check for Firebase Hosting origin
+        preflight = tc.options(
+            "/api/v1/images/upload",
+            headers={
+                "Origin": "https://pixelforge-app.web.app",
+                "Access-Control-Request-Method": "POST",
+            },
+        )
+        assert preflight.status_code == 200
+        assert preflight.headers.get("access-control-allow-origin") == "https://pixelforge-app.web.app"
+
+        # Upload -> Convert -> Preview -> Inline/Attachment Download
+        up = _upload_file(tc, s_dir / "sample_transparent_logo.png", mime="image/png")
+        assert up.status_code == 201
+        image_id = up.json()["uploaded"][0]["image_id"]
+
+        preview_res = tc.get(f"/api/v1/images/{image_id}/preview")
+        assert preview_res.status_code == 200
+        assert preview_res.headers.get("content-type") == "image/png"
+
+        conv = tc.post(
+            "/api/v1/images/convert",
+            json={"image_id": image_id, "target_format": "WEBP", "quality": 85},
+        )
+        assert conv.status_code == 200
+        item = conv.json()["items"][0]
+
+        inline_res = tc.get(item["processed_preview_url"])
+        assert inline_res.status_code == 200
+        assert inline_res.headers.get("content-disposition", "").startswith("inline;")
+
+        attach_res = tc.get(
+            item["download_url"],
+            headers={"Origin": "https://pixelforge-app.web.app"},
+        )
+        assert attach_res.status_code == 200
+        assert attach_res.headers.get("content-disposition", "").startswith("attachment;")
+        assert "Content-Disposition" in attach_res.headers.get("access-control-expose-headers", "")
+
+        # Manual cleanup endpoint
+        clean_res = tc.post("/api/v1/cleanup")
+        assert clean_res.status_code == 200
+        assert clean_res.json()["status"] == "ok"

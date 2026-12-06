@@ -14,6 +14,7 @@ Location: `backend/tests/test_api_and_engine.py`
 7. **Format Conversion & Transparency (`test_format_conversion_and_transparency_handling`)**: Verifies RGBA PNG → JPEG matte compositing (`#2563EB`), RGBA PNG → WEBP alpha preservation, and WEBP → PNG conversion.
 8. **Batch Processing, Deduplicated ZIP & Cleanup (`test_batch_processing_duplicate_filenames_zip_and_cleanup`)**: Verifies partial failure isolation, untouched originals, collision-free ZIP archive entries, real `/api/v1/stats` aggregation, and job directory deletion via `DELETE /api/v1/jobs/{job_id}`.
 9. **Filename Sanitization & TTL Cleanup (`test_security_filename_and_expired_cleanup`)**: Verifies traversal string stripping and expired directory cleanup.
+10. **Production CORS, Preview & Cleanup (`test_production_cors_inline_preview_and_cleanup_endpoint`)**: Verifies Firebase origin CORS preflight, `inline` vs `attachment` `Content-Disposition` headers, `Content-Disposition` CORS exposure, and `POST /api/v1/cleanup`.
 
 ### Run Command
 ```powershell
@@ -33,6 +34,7 @@ Location: `frontend/src/test/PixelForge.test.jsx`
 3. **Resize Controls**: Verifies aspect-ratio auto-calculation (`1600x800` -> `1000x500`) and resize API payload submission.
 4. **Compression Controls & Error Handling**: Verifies JPEG quality slider update, API submission, and error message display on failure.
 5. **Processing Results & ZIP Download**: Verifies job loading on `/results/:jobId`, individual download links, and "Download All as ZIP" link.
+6. **Production URL Normalization**: Verifies `resolveApiUrl` produces clean URLs without duplicate slashes.
 
 ### Run Command
 ```powershell

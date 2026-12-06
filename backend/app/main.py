@@ -37,9 +37,11 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
     application.add_middleware(
         CORSMiddleware,
         allow_origins=active_settings.cors_origin_list,
-        allow_credentials=True,
+        allow_origin_regex=active_settings.cors_origin_regex or None,
+        allow_credentials=False,
         allow_methods=["*"],
         allow_headers=["*"],
+        expose_headers=["Content-Disposition"],
     )
 
     application.include_router(router)

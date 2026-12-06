@@ -1,43 +1,90 @@
-# PixelForge – Deployment Assessment
+# PixelForge – Deployment Guide (Render Free + Firebase Hosting Spark)
 
-## 1. Local Production Build Verification
-
-### Backend (FastAPI + Uvicorn)
-```powershell
-cd backend
-.\.venv\Scripts\uvicorn.exe app.main:app --host 0.0.0.0 --port 8000 --workers 2
-```
-> Note: Ensure `PIXELFORGE_CORS_ORIGINS` includes your deployed frontend origin.
-
-### Frontend (Vite Static Bundle)
-```powershell
-cd frontend
-npm run build
-```
-Outputs optimized static assets into `frontend/dist/`, deployable to any static host (Vercel, Netlify, Cloudflare Pages, Nginx).
+PixelForge deploys cleanly on **100% free tiers without a credit card**:
+- **Backend (FastAPI + Pillow + OpenCV)**: Render Free Web Service (`Docker` via [render.yaml](../render.yaml) & [backend/Dockerfile](../backend/Dockerfile))
+- **Frontend (React + Vite SPA)**: Firebase Hosting Spark Plan ([firebase.json](../firebase.json) & [.firebaserc](../.firebaserc))
 
 ---
 
-## 2. Free-Tier Deployment Options (No Credit Card Required)
+## 1. Architecture & Configuration Files
 
-| Component | Recommended Free Hosting | Notes |
-|---|---|---|
-| Frontend (`frontend/dist`) | Cloudflare Pages / Netlify / GitHub Pages | Set `VITE_API_BASE_URL` to your deployed backend URL. |
-| Backend (`backend/`) | Render (Free Web Service) / Hugging Face Spaces (Docker) / Railway Trial | Install `requirements.txt` and start `uvicorn app.main:app --host 0.0.0.0 --port $PORT`. |
-
-### Environment Variables Checklist
-- `PIXELFORGE_CORS_ORIGINS`: Comma-separated allowed frontend URLs.
-- `PIXELFORGE_MAX_FILE_SIZE_MB`: Default `25` (tune to `10`–`15` on 512 MB free containers).
-- `PIXELFORGE_MAX_IMAGE_PIXELS`: Default `40000000` (prevents OOM on memory-constrained containers).
-- `PIXELFORGE_TEMP_TTL_HOURS`: Default `24` (automatic stale directory purge at startup and via `/api/v1/cleanup`).
-- `VITE_API_BASE_URL`: Backend URL when frontend and backend are hosted on separate origins.
+| File | Purpose |
+|---|---|
+| `backend/Dockerfile` | Slim Python 3.11 container (`uvicorn --workers 1`, `/tmp/pixelforge_storage`, non-root user, `/health` check) |
+| `backend/.dockerignore` | Keeps `.venv`, tests, temp files, DBs, and ZIPs out of the Docker build context |
+| `render.yaml` | Render Blueprint (`plan: free`, `runtime: docker`, `healthCheckPath: /health`, memory-safe production limits) |
+| `firebase.json` | Firebase Hosting config serving `frontend/dist` with SPA fallback rewrite (`** -> /index.html`) and cache/security headers |
+| `.firebaserc` | Default Firebase project alias (`your-firebase-project` placeholder) |
+| `frontend/.env.production.example` | Template for setting `VITE_API_BASE_URL` before production `vite build` |
 
 ---
 
-## 3. Production Readiness Checklist
-- [x] Magic-byte file validation (never trusts extensions or MIME headers).
-- [x] Path traversal & filename sanitization across uploads and ZIP exports.
-- [x] Decompression bomb protection (`Image.MAX_IMAGE_PIXELS`).
-- [x] Real SQLite analytics persistence (gitignored `storage/`).
-- [x] Automated Pytest (9 tests) and Vitest (5 tests) passing.
-- [x] Vite production bundle (`npm run build`) verified cleanly.
+## 2. Render Free Ephemeral Storage & Resource Limitations
+
+> [!WARNING]
+> **Ephemeral Filesystem on Render Free:**
+> Render Free Web Services do **not** include persistent disk storage (Persistent Disks require a paid plan). Any files written inside `/tmp/pixelforge_storage`—including uploaded images, processed outputs, ZIP archives, and the SQLite analytics database (`pixelforge.db`)—are **ephemeral** and are **permanently wiped** whenever the container restarts, redeploys, or spins down due to inactivity.
+
+Additional Render Free constraints accounted for in `render.yaml` and `backend/Dockerfile`:
+1. **15-Minute Inactivity Spin-Down & Cold Starts**: After 15 minutes with no HTTP traffic, Render spins down the instance. The next request triggers a cold start (~30–60 seconds) and starts with a fresh empty `/tmp/pixelforge_storage`.
+2. **512 MB RAM / 0.1 CPU Limit**:
+   - `Dockerfile` runs `uvicorn` with `--workers 1` to avoid duplicating OpenCV/NumPy memory across multiple worker processes.
+   - `render.yaml` sets conservative limits: `PIXELFORGE_MAX_FILE_SIZE_MB=15`, `PIXELFORGE_MAX_BATCH_FILES=25`, `PIXELFORGE_MAX_IMAGE_PIXELS=25000000`, and `PIXELFORGE_TEMP_TTL_HOURS=6`.
+3. **Temporary File Cleanup**:
+   - Expired subdirectories in `uploads/` and `jobs/` are automatically cleaned on container startup (`lifespan`) and via `POST /api/v1/cleanup` (or the Settings page).
+   - Individual job directories and ZIP files can also be deleted immediately via `DELETE /api/v1/jobs/{job_id}`.
+4. **Upgrade Path (Optional)**: If persistent history/analytics across restarts is needed later, mount a persistent volume (paid) or swap `StorageService` to external PostgreSQL + S3-compatible object storage.
+
+---
+
+## 3. Production API URLs & CORS Setup
+
+1. **Frontend → Backend (`VITE_API_BASE_URL`)**:
+   - Create `frontend/.env.production` (ignored by Git) containing your deployed Render URL with **no trailing slash**:
+     ```env
+     VITE_API_BASE_URL=https://<your-render-service>.onrender.com
+     ```
+   - Build the frontend (`npm run build`) so Vite embeds `VITE_API_BASE_URL` into `frontend/dist/`.
+   - All API fetches, `<img>` previews, and `<a download>` links route through `resolveApiUrl()` in `frontend/src/api/client.js`.
+2. **Backend → Frontend (`PIXELFORGE_CORS_ORIGINS`)**:
+   - On Render Dashboard (or `render.yaml`), set `PIXELFORGE_CORS_ORIGINS` to a comma-separated list of your exact Firebase Hosting origins:
+     ```env
+     PIXELFORGE_CORS_ORIGINS=https://<your-firebase-project>.web.app,https://<your-firebase-project>.firebaseapp.com,http://localhost:5173,http://127.0.0.1:5173
+     ```
+   - Optional preview channels: set `PIXELFORGE_CORS_ORIGIN_REGEX` to e.g. `^https://<your-firebase-project>(--[a-z0-9-]+)?\.web\.app$`.
+   - `CORSMiddleware` exposes `Content-Disposition` so cross-origin downloads preserve filenames cleanly.
+
+---
+
+## 4. Step-by-Step Deployment Instructions (Do Not Require Credit Card)
+
+### Step A: Deploy FastAPI Backend on Render Free
+1. Sign in to [Render](https://render.com) with GitHub.
+2. Click **New + → Blueprint** (or **New Web Service**), select `yukthashreegr15ganesh-hub/PixelForge`, and confirm `render.yaml` (`plan: free`).
+3. Wait for the Docker build & `/health` check to pass, and copy your live service URL (e.g. `https://pixelforge-api.onrender.com`).
+
+### Step B: Build & Deploy React Frontend on Firebase Hosting Spark
+1. Install Firebase CLI locally if not installed: `npm install -g firebase-tools`
+2. Authenticate: `firebase login`
+3. Update `.firebaserc` (or run `firebase use --add`) with your Firebase Project ID (on the free **Spark** plan).
+4. Create `frontend/.env.production` with `VITE_API_BASE_URL=https://<your-render-service>.onrender.com`.
+5. Build production static assets:
+   ```powershell
+   cd frontend
+   npm run build
+   ```
+6. Deploy from the project root:
+   ```powershell
+   cd ..
+   firebase deploy --only hosting
+   ```
+7. Update `PIXELFORGE_CORS_ORIGINS` in Render Environment settings with your live `https://<project>.web.app` and `https://<project>.firebaseapp.com` origins, then trigger a Render redeploy/save.
+
+---
+
+## 5. Verification Checklist
+- [x] `backend/Dockerfile` and `render.yaml` audited for Render Free (`plan: free`, single worker, `/health` check).
+- [x] `firebase.json` configured with SPA rewrite (`** -> /index.html`), asset caching, and security headers.
+- [x] Cross-origin CORS preflight, inline preview, attachment download, and cleanup endpoint verified in `Pytest`.
+- [x] `.gitignore` excludes `storage/`, `backend/storage/`, `*.zip`, `*.db`, `.env`, `.env.*`, and `.firebase/`.
+- [x] `Pytest` (`10 passed`), `Vitest` (`6 passed`), and `vite build` (`dist/`) verified locally.

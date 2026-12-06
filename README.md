@@ -94,7 +94,10 @@ Generates real test images in `sample_data/` (landscape JPEG, EXIF-rotated portr
 
 ---
 
-## Known Limitations
+## Known Limitations & Free-Tier Deployment Notes
 
-- Animated GIF/TIFF inputs process the first frame cleanly into static `JPEG`, `PNG`, or `WEBP` outputs (multi-frame animation export is outside scope).
-- Uploaded and processed files are stored on local disk inside UUID-isolated directories (`backend/storage/`) with TTL cleanup (`PIXELFORGE_TEMP_TTL_HOURS=24`); for multi-instance cloud scaling, swap `StorageService` to shared object storage (S3/GCS) and PostgreSQL.
+- **Render Free Ephemeral Storage**: When deployed on Render's Free Web Service, uploaded files, processed outputs, ZIP archives, and `pixelforge.db` live on an ephemeral container filesystem (`/tmp/pixelforge_storage`). Restarts, redeploys, or Render's 15-minute idle spin-down reset all stored files and analytics history.
+- **Cold Starts & Memory Limits**: Free containers spin down after 15 minutes of inactivity (~30–60s cold start) and have 512 MB RAM; `render.yaml` configures 1 Uvicorn worker, 15 MB max file size, and 25 MB max pixels to remain stable on free resources.
+- **Animated Images**: Animated GIF/TIFF inputs process the first frame cleanly into static `JPEG`, `PNG`, or `WEBP` outputs (multi-frame animation export is outside scope).
+
+See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for full Render Free + Firebase Hosting Spark deployment steps.
