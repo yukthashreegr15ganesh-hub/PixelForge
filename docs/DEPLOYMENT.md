@@ -1,8 +1,8 @@
 # PixelForge – Deployment Guide (Render Free + Firebase Hosting Spark)
 
-PixelForge deploys cleanly on **100% free tiers without a credit card**:
-- **Backend (FastAPI + Pillow + OpenCV)**: Render Free Web Service (`Docker` via [render.yaml](../render.yaml) & [backend/Dockerfile](../backend/Dockerfile))
-- **Frontend (React + Vite SPA)**: Firebase Hosting Spark Plan ([firebase.json](../firebase.json) & [.firebaserc](../.firebaserc))
+PixelForge is deployed and verified on **100% free tiers without a credit card**:
+- **Backend (FastAPI + Pillow + OpenCV):** Render Free Web Service (`https://pixelforge-api-yiix.onrender.com`, Blueprint `pixelforge-blueprint` / service `pixelforge-api`, Docker via [render.yaml](../render.yaml) & [backend/Dockerfile](../backend/Dockerfile))
+- **Frontend (React + Vite SPA):** Firebase Hosting Spark Plan (`https://pixelforge-image-cv.web.app` / `https://pixelforge-image-cv.firebaseapp.com`, Project ID `pixelforge-image-cv` via [firebase.json](../firebase.json) & [.firebaserc](../.firebaserc))
 
 ---
 
@@ -82,9 +82,25 @@ Additional Render Free constraints accounted for in `render.yaml` and `backend/D
 
 ---
 
-## 5. Verification Checklist
-- [x] `backend/Dockerfile` and `render.yaml` audited for Render Free (`plan: free`, single worker, `/health` check).
+## 5. Live Deployment Verification Results
+
+### Backend API Verification (`https://pixelforge-api-yiix.onrender.com`)
+- `GET /health` -> `200 OK` (`max_file_size_mb: 15`, `max_batch_files: 25`, `max_image_pixels: 25000000`)
+- `GET /docs` -> `200 OK`
+- `GET /api/v1/presets` -> `200 OK` (8 presets)
+- `POST /api/v1/images/upload` -> `201 Created` (valid JPEG/PNG) and `400 Bad Request` (invalid text-as-JPG rejected)
+- `POST /api/v1/images/resize`, `compress`, `convert`, `batch-process` -> `200 OK`
+- `GET /api/v1/images/{id}/preview`, `download`, `/api/v1/jobs/{job_id}/download-zip`, `DELETE /api/v1/jobs/{job_id}`, `POST /api/v1/cleanup` -> `200 OK`
+
+### Live Frontend End-to-End Verification (`https://pixelforge-image-cv.web.app`)
+- **Upload Studio:** Uploaded `sample_landscape_photo.jpg` (`1600×1067`) and `sample_transparent_logo.png` (`800×800`, `Alpha` badge).
+- **Resizer / Compressor / Converter / Batch:** Verified resizing (`1600×1067 → 800×534`), JPEG compression (`77.8%` saved, `SSIM 0.9949`), transparent PNG → JPEG conversion with matte selector, and batch WEBP conversion (`2/2 succeeded`).
+- **Comparison Studio & ZIP Download:** Verified interactive Before/After split slider and downloaded `pixelforge_batch_450b4eab.zip` (`13,766` bytes containing `sample_landscape_photo_optimized.webp` and `sample_transparent_logo_optimized.webp`).
+- **Analytics Dashboard:** Verified live aggregated KPIs and Recharts output format distribution.
+
+### Local Verification Checklist
+- [x] `backend/Dockerfile` and `render.yaml` configured for Render Free (`plan: free`, single worker, `/health` check).
 - [x] `firebase.json` configured with SPA rewrite (`** -> /index.html`), asset caching, and security headers.
-- [x] Cross-origin CORS preflight, inline preview, attachment download, and cleanup endpoint verified in `Pytest`.
+- [x] `PIXELFORGE_CORS_ORIGINS` configured on Render for `https://pixelforge-image-cv.web.app` and `https://pixelforge-image-cv.firebaseapp.com`.
 - [x] `.gitignore` excludes `storage/`, `backend/storage/`, `*.zip`, `*.db`, `.env`, `.env.*`, and `.firebase/`.
 - [x] `Pytest` (`10 passed`), `Vitest` (`6 passed`), and `vite build` (`dist/`) verified locally.

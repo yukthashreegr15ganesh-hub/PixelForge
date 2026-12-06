@@ -2,6 +2,27 @@
 
 PixelForge is a full-stack batch image processing application built with **FastAPI**, **Pillow**, **OpenCV**, **NumPy**, **React**, **Vite**, and **Tailwind CSS**. It processes real image files end-to-end with strict security validation, aspect-ratio protection, alpha-transparency handling, interactive before/after comparison, and live SQLite analytics.
 
+## Live Deployment
+
+- **Frontend (Firebase Hosting – Spark Plan):** https://pixelforge-image-cv.web.app
+- **Backend API (Render Free – Docker):** https://pixelforge-api-yiix.onrender.com
+- **API Docs (Swagger UI):** https://pixelforge-api-yiix.onrender.com/docs
+- **Health Check:** https://pixelforge-api-yiix.onrender.com/health
+
+> **Note on Render Free Cold Starts:** If the backend has been idle for 15 minutes, the first request may take ~30–60 seconds while the free container wakes up. All uploaded files, outputs, ZIPs, and analytics on Render Free are ephemeral.
+
+---
+
+## Screenshots
+
+| Landing Page | Upload Studio |
+|---|---|
+| ![Landing Page](docs/screenshots/landing-page.png) | ![Upload Studio](docs/screenshots/upload-studio.png) |
+
+| Comparison Studio | Analytics Dashboard |
+|---|---|
+| ![Comparison Studio](docs/screenshots/comparison-studio.png) | ![Analytics Dashboard](docs/screenshots/analytics-dashboard.png) |
+
 ---
 
 ## Key Features

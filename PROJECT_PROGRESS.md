@@ -12,6 +12,6 @@
 | Phase 8 | FastAPI backend | Completed | All `/health` and `/api/v1/*` endpoints, Pydantic validation, OpenAPI docs |
 | Phase 9 | React frontend | Completed | 10 pages, light UI with blue/purple accents, interactive split-slider & side-by-side comparison, Recharts |
 | Phase 10 | Backend/frontend integration | Completed | Unified `src/api/client.js`, Vite proxy, live state context & localStorage preferences |
-| Phase 11 | Testing and debugging | Completed | 9/9 Pytest tests & 5/5 Vitest tests passing |
-| Phase 12 | Documentation and GitHub preparation | Completed | `README.md`, `API_DOCUMENTATION.md`, `TESTING.md`, `DEPLOYMENT.md`, milestone commits |
-| Phase 13 | Deployment assessment | Completed | Production `vite build` verified + live FastAPI smoke test |
+| Phase 11 | Testing and debugging | Completed | 10/10 Pytest tests & 6/6 Vitest tests passing |
+| Phase 12 | Documentation and GitHub preparation | Completed | `README.md`, `API_DOCUMENTATION.md`, `TESTING.md`, `DEPLOYMENT.md`, screenshots, milestone commits |
+| Phase 13 | Production deployment & verification | Completed | Render Free (`https://pixelforge-api-yiix.onrender.com`) + Firebase Spark (`https://pixelforge-image-cv.web.app`) live and verified end-to-end |
